@@ -1,0 +1,11 @@
+// Nur nötig, wenn als Cloudflare *Worker* (Static Assets) deployed wird.
+// Bei Cloudflare *Pages* wird diese Datei ignoriert – dort reicht:
+// Build command: npm run build · Output directory: dist
+{
+  "name": "salon-berger-prototype",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
