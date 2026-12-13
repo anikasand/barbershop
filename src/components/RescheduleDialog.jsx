@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Button } from '@/components/ui/button'
 import { getService, getStylist } from '@/data/mock'
 import { useStore } from '@/lib/store'
 import { fmtFull, fmtTime } from '@/lib/date'
 import SlotChooser from './SlotChooser'
 import StylistAvatar from './StylistAvatar'
+import { cn } from '@/lib/utils'
 
 /** Neuen Slot für einen bestehenden Termin wählen – für Kund:innen und Salon. */
 export default function RescheduleDialog({ appt, open, onOpenChange, by = 'Kunde', onDone }) {
@@ -35,22 +35,29 @@ export default function RescheduleDialog({ appt, open, onOpenChange, by = 'Kunde
             {service.name} · bisher {fmtFull(appt.date)}, {fmtTime(appt.start)} Uhr
           </DialogDescription>
         </DialogHeader>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={stylistId}
-          onValueChange={(v) => v && (setStylistId(v), setSlot(null))}
-          className="flex-wrap justify-start"
-        >
-          <ToggleGroupItem value="any" className="px-3">
-            Alle
-          </ToggleGroupItem>
-          {service.stylists.map((id) => (
-            <ToggleGroupItem key={id} value={id} className="gap-2 px-3">
-              <StylistAvatar stylist={getStylist(id)} className="size-5" /> {getStylist(id).short}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <div role="radiogroup" className="flex flex-wrap gap-2">
+          {['any', ...service.stylists].map((id) => {
+            const p = id === 'any' ? null : getStylist(id)
+            const active = stylistId === id
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => (setStylistId(id), setSlot(null))}
+                className={cn(
+                  'flex items-center gap-2 rounded-full border py-1 text-sm transition-colors',
+                  p ? 'pr-3.5 pl-1' : 'px-3.5',
+                  active ? 'border-foreground bg-foreground text-background' : 'hover:border-foreground',
+                )}
+              >
+                {p && <StylistAvatar stylist={p} className="size-6" />}
+                {p ? p.short : 'Alle'}
+              </button>
+            )
+          })}
+        </div>
         <SlotChooser serviceId={appt.serviceId} stylistId={stylistId} excludeId={appt.id} value={slot} onChange={setSlot} />
         <DialogFooter className="items-center gap-3 sm:justify-between">
           <p className="text-sm text-muted-foreground">
@@ -62,7 +69,7 @@ export default function RescheduleDialog({ appt, open, onOpenChange, by = 'Kunde
               'Wähle einen neuen Termin.'
             )}
           </p>
-          <Button disabled={!slot} onClick={confirm}>
+          <Button disabled={!slot} onClick={confirm} className="rounded-full">
             Verschieben
           </Button>
         </DialogFooter>

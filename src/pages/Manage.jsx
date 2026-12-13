@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CalendarDays, ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Navigation } from 'lucide-react'
 import { toast } from 'sonner'
 import { useStore, downloadIcs } from '@/lib/store'
-import { getService, getStylist, SALON } from '@/data/mock'
+import { getService, SALON } from '@/data/mock'
 import { fmtFull, fmtTime, isPast } from '@/lib/date'
 import { DEMO_LOGIN } from '@/lib/seed'
+import { gsap, prefersReducedMotion } from '@/lib/gsap'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,9 +21,9 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import SiteHeader from '@/components/SiteHeader'
-import StylistAvatar from '@/components/StylistAvatar'
+import AppointmentTicket from '@/components/AppointmentTicket'
 import RescheduleDialog from '@/components/RescheduleDialog'
-import { Field, Row } from './Booking'
+import { Field } from './Booking'
 
 export default function Manage() {
   const [params, setParams] = useSearchParams()
@@ -33,6 +33,7 @@ export default function Manage() {
   const [apptId, setApptId] = useState(null)
   const [error, setError] = useState(null)
   const [moving, setMoving] = useState(false)
+  const panel = useRef(null)
 
   const appt = state.appointments.find((a) => a.id === apptId)
 
@@ -55,47 +56,33 @@ export default function Manage() {
     if (params.get('code') && params.get('email')) lookup()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useLayoutEffect(() => {
+    if (!panel.current || prefersReducedMotion()) return
+    const ctx = gsap.context(() => {
+      gsap.from('[data-in]', { opacity: 0, y: 14, duration: 0.6, stagger: 0.07, ease: 'power3.out' })
+    }, panel)
+    return () => ctx.revert()
+  }, [apptId])
+
   return (
-    <div className="min-h-screen bg-muted/40">
+    <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main className="container-page py-10 pb-28 md:py-16">
-        <div className="mx-auto max-w-lg">
+      <main className="container-page py-12 pb-28 md:py-20">
+        <div ref={panel} key={apptId ?? 'lookup'} className="mx-auto max-w-xl">
           {!appt ? (
-            <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
-              <h1 className="text-2xl font-semibold tracking-tight">Termin verwalten</h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Gib deine E-Mail-Adresse und den Buchungscode aus der Bestätigung ein.
-              </p>
-              <form onSubmit={lookup} className="mt-6 space-y-4">
-                <Field id="m-email" label="E-Mail-Adresse">
-                  <Input id="m-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-                </Field>
-                <Field id="m-code" label="Buchungscode" error={error}>
-                  <Input
-                    id="m-code"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    maxLength={6}
-                    placeholder="z. B. K7M2QX"
-                    className="font-mono tracking-wider uppercase"
-                  />
-                </Field>
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <Button type="submit">Termin finden</Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setEmail(DEMO_LOGIN.email)
-                      setCode(DEMO_LOGIN.code)
-                      lookup(null, DEMO_LOGIN.email, DEMO_LOGIN.code)
-                    }}
-                  >
-                    Demo-Termin laden
-                  </Button>
-                </div>
-              </form>
-            </div>
+            <Lookup
+              email={email}
+              code={code}
+              error={error}
+              onEmail={setEmail}
+              onCode={setCode}
+              onSubmit={lookup}
+              onDemo={() => {
+                setEmail(DEMO_LOGIN.email)
+                setCode(DEMO_LOGIN.code)
+                lookup(null, DEMO_LOGIN.email, DEMO_LOGIN.code)
+              }}
+            />
           ) : (
             <Appointment
               appt={appt}
@@ -110,9 +97,10 @@ export default function Manage() {
               }}
             />
           )}
-          <p className="mt-6 text-center text-sm text-muted-foreground">
+
+          <p data-in className="mt-10 border-t pt-6 text-sm text-muted-foreground">
             Fragen? Ruf uns an:{' '}
-            <a className="underline-offset-4 hover:underline" href={`tel:${SALON.phone.replace(/\s/g, '')}`}>
+            <a className="text-foreground underline-offset-4 hover:underline" href={`tel:${SALON.phone.replace(/\s/g, '')}`}>
               {SALON.phone}
             </a>
           </p>
@@ -131,76 +119,125 @@ export default function Manage() {
   )
 }
 
+function Lookup({ email, code, error, onEmail, onCode, onSubmit, onDemo }) {
+  return (
+    <>
+      <h1 data-in className="font-display text-4xl leading-none md:text-6xl">
+        Termin verwalten
+      </h1>
+      <p data-in className="mt-4 text-muted-foreground">
+        Gib deine E-Mail-Adresse und den Buchungscode aus der Bestätigung ein. Dann kannst du den Termin verschieben oder absagen.
+      </p>
+
+      <form data-in onSubmit={onSubmit} className="mt-10 space-y-5">
+        <Field id="m-email" label="E-Mail-Adresse">
+          <Input id="m-email" type="email" autoComplete="email" value={email} onChange={(e) => onEmail(e.target.value)} className="h-11" />
+        </Field>
+        <Field id="m-code" label="Buchungscode" error={error}>
+          <Input
+            id="m-code"
+            value={code}
+            onChange={(e) => onCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+            maxLength={6}
+            placeholder="K7M2QX"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={!!error}
+            className="h-14 font-mono text-2xl! font-medium tracking-[0.45em] uppercase placeholder:text-muted-foreground/40"
+          />
+        </Field>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-2">
+          <Button type="submit" size="lg" className="h-11 rounded-full px-6">
+            Termin finden <ArrowRight />
+          </Button>
+          <button type="button" onClick={onDemo} className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            Demo-Termin laden
+          </button>
+        </div>
+      </form>
+
+      <p data-in className="mt-10 text-sm text-muted-foreground">
+        Noch keinen Termin?{' '}
+        <Link to="/buchen" className="text-foreground underline-offset-4 hover:underline">
+          Jetzt buchen
+        </Link>
+      </p>
+    </>
+  )
+}
+
 function Appointment({ appt, onBack, onMove, onCancel }) {
   const service = getService(appt.serviceId)
-  const stylist = getStylist(appt.stylistId)
   const cancelled = appt.status === 'cancelled'
   const past = isPast(appt.date, appt.start)
+  const route = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${SALON.street}, ${SALON.zip} ${SALON.city}`)}`
 
   return (
-    <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
-      <Button variant="ghost" size="sm" className="-ml-2 mb-4 text-muted-foreground" onClick={onBack}>
-        <ArrowLeft /> Anderen Termin suchen
-      </Button>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted-foreground">Hallo {appt.customer.name.split(' ')[0]}, dein Termin:</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{service.name}</h1>
-        </div>
-        <Badge variant={cancelled ? 'destructive' : 'secondary'}>{cancelled ? 'Abgesagt' : past ? 'Vergangen' : 'Bestätigt'}</Badge>
-      </div>
-      <dl className="mt-6 divide-y border-y text-sm">
-        <Row k="Wann" v={`${fmtFull(appt.date)}, ${fmtTime(appt.start)} – ${fmtTime(appt.start + appt.duration)} Uhr`} />
-        <Row
-          k="Bei"
-          v={
-            <span className="flex items-center gap-2">
-              <StylistAvatar stylist={stylist} className="size-6" /> {stylist.name}
-            </span>
-          }
-        />
-        <Row k="Code" v={<span className="font-mono tracking-wider">{appt.code}</span>} />
-        {appt.note && <Row k="Anmerkung" v={appt.note} />}
-      </dl>
+    <>
+      <button data-in type="button" onClick={onBack} className="mb-8 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4" /> Anderen Termin suchen
+      </button>
+      <h1 data-in className="font-display text-4xl leading-none md:text-6xl">
+        Hallo {appt.customer.name.split(' ')[0]}.
+      </h1>
+      <p data-in className="mt-4 text-muted-foreground">
+        {cancelled ? 'Dieser Termin wurde abgesagt.' : past ? 'Dieser Termin liegt in der Vergangenheit.' : 'Hier ist dein nächster Termin bei uns.'}
+      </p>
 
-      {cancelled ? (
-        <p className="mt-6 text-sm text-muted-foreground">
-          Dieser Termin wurde abgesagt.{' '}
-          <Link to="/buchen" className="font-medium text-foreground underline-offset-4 hover:underline">
-            Neuen Termin buchen
-          </Link>
-        </p>
-      ) : past ? (
-        <p className="mt-6 text-sm text-muted-foreground">Dieser Termin liegt in der Vergangenheit.</p>
-      ) : (
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Button onClick={onMove}>Verschieben</Button>
-          <Button variant="outline" onClick={() => downloadIcs(appt)}>
-            <CalendarDays /> Zum Kalender
-          </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive">
-                Absagen
+      <div data-in className="mt-10">
+        <AppointmentTicket appt={appt}>
+          {cancelled || past ? (
+            <Button asChild className="rounded-full">
+              <Link to={`/buchen?leistung=${appt.serviceId}`}>
+                Neuen Termin buchen <ArrowRight />
+              </Link>
+            </Button>
+          ) : (
+            <>
+              <Button className="rounded-full" onClick={onMove}>
+                Verschieben
               </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Termin wirklich absagen?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {service.name} am {fmtFull(appt.date)} um {fmtTime(appt.start)} Uhr. Der Platz wird für andere freigegeben.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Behalten</AlertDialogCancel>
-                <AlertDialogAction onClick={onCancel} className="bg-destructive text-white hover:bg-destructive/90">
-                  Ja, absagen
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+              <Button variant="outline" className="rounded-full" onClick={() => downloadIcs(appt)}>
+                <CalendarDays /> Zum Kalender
+              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="ghost" className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive sm:ml-auto">
+                    Absagen
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Termin wirklich absagen?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {service.name} am {fmtFull(appt.date)} um {fmtTime(appt.start)} Uhr. Der Platz wird für andere freigegeben.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Behalten</AlertDialogCancel>
+                    <AlertDialogAction onClick={onCancel} className="bg-destructive text-white hover:bg-destructive/90">
+                      Ja, absagen
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </>
+          )}
+        </AppointmentTicket>
+      </div>
+
+      {appt.note && (
+        <div data-in className="mt-6 text-sm">
+          <p className="text-xs text-muted-foreground">Deine Anmerkung</p>
+          <p className="mt-1">{appt.note}</p>
         </div>
       )}
-    </div>
+
+      {!cancelled && !past && (
+        <a data-in href={route} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 text-sm underline-offset-4 hover:underline">
+          <Navigation className="size-4" /> Route zu {SALON.street}
+        </a>
+      )}
+    </>
   )
 }
