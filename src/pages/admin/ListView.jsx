@@ -2,15 +2,19 @@ import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { useStore } from '@/lib/store'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import StylistAvatar from '@/components/StylistAvatar'
 import ApptSheet from './ApptSheet'
-import { STYLISTS, getService, getStylist } from '@/data/mock'
+import { PageHeader, Segmented, StatusDot, StylistChips } from './ui'
+import { getService, getStylist } from '@/data/mock'
 import { fmtShort, fmtTime, todayKey, relDay } from '@/lib/date'
+import { cn } from '@/lib/utils'
 
 const sortKey = (a) => a.date + String(a.start).padStart(4, '0')
+const STATUS = [
+  ['upcoming', 'Anstehend'],
+  ['past', 'Vergangen'],
+  ['cancelled', 'Storniert'],
+]
 
 export default function ListView() {
   const { state } = useStore()
@@ -31,84 +35,77 @@ export default function ListView() {
       .sort((a, b) => (status === 'past' ? -1 : 1) * sortKey(a).localeCompare(sortKey(b)))
   }, [state.appointments, q, sid, status])
 
+  // Nach Tag gruppieren, damit die Liste sich wie ein Terminbuch liest
+  const groups = useMemo(() => {
+    const m = new Map()
+    for (const a of rows.slice(0, 150)) {
+      if (!m.has(a.date)) m.set(a.date, [])
+      m.get(a.date).push(a)
+    }
+    return [...m.entries()]
+  }, [rows])
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Alle Termine</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{rows.length} Einträge</p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader title="Alle Termine" sub={`${rows.length} ${rows.length === 1 ? 'Eintrag' : 'Einträge'}`}>
+        <Segmented value={status} onChange={setStatus} options={STATUS} />
+      </PageHeader>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-xs">
-          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="pl-8" placeholder="Name, E-Mail oder Code" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <StylistChips value={sid} onChange={setSid} />
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input className="h-10 rounded-full pl-10" placeholder="Name, E-Mail oder Code" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <Select value={sid} onValueChange={setSid}>
-          <SelectTrigger className="w-[180px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Ganzes Team</SelectItem>
-            {STYLISTS.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Tabs value={status} onValueChange={setStatus}>
-          <TabsList>
-            <TabsTrigger value="upcoming">Anstehend</TabsTrigger>
-            <TabsTrigger value="past">Vergangen</TabsTrigger>
-            <TabsTrigger value="cancelled">Storniert</TabsTrigger>
-          </TabsList>
-        </Tabs>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border bg-card">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Datum</th>
-              <th className="px-4 py-2.5 font-medium">Kund:in</th>
-              <th className="px-4 py-2.5 font-medium">Leistung</th>
-              <th className="px-4 py-2.5 font-medium">Bei</th>
-              <th className="px-4 py-2.5 font-medium">Code</th>
-              <th className="px-4 py-2.5 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.slice(0, 150).map((a) => {
-              const st = getStylist(a.stylistId)
-              return (
-                <tr key={a.id} onClick={() => setSelected(a.id)} className="cursor-pointer border-t transition-colors hover:bg-muted/50">
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <span className="font-medium">{relDay(a.date) || fmtShort(a.date)}</span>
-                    <span className="ml-2 text-muted-foreground tabular-nums">{fmtTime(a.start)}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="font-medium">{a.customer.name}</p>
-                    <p className="text-xs text-muted-foreground">{a.customer.phone}</p>
-                  </td>
-                  <td className="px-4 py-3">{getService(a.serviceId).name}</td>
-                  <td className="px-4 py-3">
-                    <span className="flex items-center gap-2">
-                      <StylistAvatar stylist={st} className="size-6" /> {st.short}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs tracking-wider">{a.code}</td>
-                  <td className="px-4 py-3">
-                    <Badge variant={a.status === 'cancelled' ? 'destructive' : 'secondary'}>
-                      {a.status === 'cancelled' ? 'Storniert' : 'Bestätigt'}
-                    </Badge>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-        {rows.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">Keine Termine gefunden.</p>}
-      </div>
+      {groups.length === 0 ? (
+        <p className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">Keine Termine gefunden.</p>
+      ) : (
+        <div className="space-y-8">
+          {groups.map(([date, list]) => (
+            <section key={date}>
+              <div className="flex items-baseline justify-between border-b border-foreground pb-2">
+                <h2 className="text-sm font-semibold">{relDay(date) ? `${relDay(date)} · ${fmtShort(date)}` : fmtShort(date)}</h2>
+                <span className="text-xs text-muted-foreground">
+                  {list.length} {list.length === 1 ? 'Termin' : 'Termine'}
+                </span>
+              </div>
+              <ul>
+                {list.map((a) => {
+                  const st = getStylist(a.stylistId)
+                  const cancelled = a.status === 'cancelled'
+                  return (
+                    <li key={a.id} className="border-b">
+                      <button
+                        type="button"
+                        onClick={() => setSelected(a.id)}
+                        className="-mx-2 grid w-[calc(100%+1rem)] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-4 rounded-md px-2 py-3 text-left text-sm transition-colors hover:bg-foreground/[0.04] md:grid-cols-[64px_minmax(0,1.3fr)_minmax(0,1fr)_120px_90px_100px]"
+                      >
+                        <span className="font-medium tabular-nums">{fmtTime(a.start)}</span>
+                        <span className="min-w-0">
+                          <span className={cn('block truncate font-medium', cancelled && 'line-through')}>{a.customer.name}</span>
+                          <span className="block truncate text-xs text-muted-foreground md:hidden">
+                            {getService(a.serviceId).name} · {st.short}
+                          </span>
+                          <span className="hidden truncate text-xs text-muted-foreground md:block">{a.customer.phone}</span>
+                        </span>
+                        <span className="hidden truncate md:block">{getService(a.serviceId).name}</span>
+                        <span className="hidden items-center gap-2 md:flex">
+                          <StylistAvatar stylist={st} className="size-6" /> {st.short}
+                        </span>
+                        <span className="hidden font-mono text-xs tracking-wider text-muted-foreground md:block">{a.code}</span>
+                        <StatusDot status={cancelled ? 'cancelled' : 'confirmed'} label={cancelled ? 'Storniert' : 'Bestätigt'} className="justify-self-end" />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
+          {rows.length > 150 && <p className="text-xs text-muted-foreground">Die ersten 150 von {rows.length} Terminen. Suche oder Filter grenzen weiter ein.</p>}
+        </div>
+      )}
       <ApptSheet apptId={selected} onClose={() => setSelected(null)} />
     </div>
   )

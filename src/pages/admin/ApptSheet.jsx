@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 import { Phone, Mail, TriangleAlert } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +21,7 @@ import { getService, getStylist } from '@/data/mock'
 import { fmtFull, fmtTime, fmtEuro, fmtDuration, fromKey } from '@/lib/date'
 import { withinHours } from '@/lib/slots'
 import { Row } from '../Booking'
+import { StatusDot } from './ui'
 
 export default function ApptSheet({ apptId, onClose }) {
   const { state, cancel, restore } = useStore()
@@ -39,20 +39,18 @@ export default function ApptSheet({ apptId, onClose }) {
         <SheetContent className="w-full overflow-y-auto sm:max-w-md">
           {appt && (
             <>
-              <SheetHeader className="border-b pb-4">
-                <div className="flex items-center gap-2">
-                  <Badge variant={cancelled ? 'destructive' : 'secondary'}>{cancelled ? 'Storniert' : 'Bestätigt'}</Badge>
-                  <Badge variant="outline" className="font-normal">
-                    {appt.source === 'online' ? 'Online gebucht' : 'Telefonisch'}
-                  </Badge>
+              <SheetHeader className="gap-2 border-b px-6 pt-8 pb-6">
+                <div className="flex items-center gap-3">
+                  <StatusDot status={cancelled ? 'cancelled' : 'confirmed'} label={cancelled ? 'Storniert' : 'Bestätigt'} />
+                  <span className="text-xs text-muted-foreground">{appt.source === 'online' ? 'Online gebucht' : 'Telefonisch'}</span>
                 </div>
-                <SheetTitle className="text-xl">{appt.customer.name}</SheetTitle>
+                <SheetTitle className="font-display text-3xl leading-tight font-medium">{appt.customer.name}</SheetTitle>
                 <SheetDescription>
                   {service.name} · {fmtDuration(appt.duration)} · {fmtEuro(service.price)}
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="space-y-6 px-4 pb-24">
+              <div className="space-y-8 px-6 pb-24">
                 <dl className="divide-y border-b text-sm">
                   <Row k="Wann" v={`${fmtFull(appt.date)}, ${fmtTime(appt.start)} – ${fmtTime(appt.start + appt.duration)}`} />
                   <Row
@@ -68,12 +66,12 @@ export default function ApptSheet({ apptId, onClose }) {
                 </dl>
 
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" asChild>
+                  <Button variant="outline" size="sm" className="rounded-full" asChild>
                     <a href={`tel:${appt.customer.phone.replace(/\s/g, '')}`}>
                       <Phone /> {appt.customer.phone}
                     </a>
                   </Button>
-                  <Button variant="outline" size="sm" asChild>
+                  <Button variant="outline" size="sm" className="rounded-full" asChild>
                     <a href={`mailto:${appt.customer.email}`}>
                       <Mail /> E-Mail
                     </a>
@@ -81,14 +79,15 @@ export default function ApptSheet({ apptId, onClose }) {
                 </div>
 
                 {outside && (
-                  <p className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                    <TriangleAlert className="mt-0.5 size-4 shrink-0" /> Liegt außerhalb der aktuellen Arbeitszeit von {stylist.short}.
+                  <p className="flex gap-2 rounded-xl border p-3 text-sm">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" /> Liegt außerhalb der aktuellen Arbeitszeit von {stylist.short}.
                   </p>
                 )}
 
                 {cancelled ? (
                   <Button
                     variant="outline"
+                    className="rounded-full"
                     onClick={() => {
                       const r = restore(appt.id)
                       r.error ? toast.error(r.error) : toast.success('Termin wiederhergestellt')
@@ -98,10 +97,10 @@ export default function ApptSheet({ apptId, onClose }) {
                   </Button>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    <Button onClick={() => setMoving(true)}>Verschieben</Button>
+                    <Button className="rounded-full" onClick={() => setMoving(true)}>Verschieben</Button>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="outline" className="text-destructive hover:text-destructive">
+                        <Button variant="ghost" className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive">
                           Stornieren
                         </Button>
                       </AlertDialogTrigger>
@@ -134,7 +133,7 @@ export default function ApptSheet({ apptId, onClose }) {
                   <ol className="space-y-3 border-l pl-4 text-sm">
                     {[...(appt.history || [])].reverse().map((h, i) => (
                       <li key={i} className="relative">
-                        <span className="absolute top-1.5 -left-[21px] size-2 rounded-full bg-border ring-4 ring-background" />
+                        <span className="absolute top-1.5 -left-[21px] size-2 rounded-full bg-foreground ring-4 ring-background" />
                         <p>{h.text}</p>
                         <time className="text-xs text-muted-foreground">
                           {new Date(h.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}

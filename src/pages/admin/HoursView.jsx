@@ -1,23 +1,27 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { TriangleAlert } from 'lucide-react'
+import { Copy, TriangleAlert } from 'lucide-react'
 import { useStore } from '@/lib/store'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import StylistAvatar from '@/components/StylistAvatar'
-import { STYLISTS, getStylist } from '@/data/mock'
+import { PageHeader, StylistChips } from './ui'
+import { getStylist } from '@/data/mock'
 import { WEEK_ORDER, WEEKDAYS_LONG, fmtTime, fromKey, todayKey, addDays, fmtShort } from '@/lib/date'
 import { isActive, withinHours, workingMinutes } from '@/lib/slots'
 import { cn } from '@/lib/utils'
 
 const TIMES = Array.from({ length: (22 - 6) * 2 + 1 }, (_, i) => 6 * 60 + i * 30)
+const AXIS_FROM = 6 * 60
+const AXIS_TO = 22 * 60
+const pct = (m) => `${((m - AXIS_FROM) / (AXIS_TO - AXIS_FROM)) * 100}%`
 const hoursLabel = (min) => `${(min / 60).toLocaleString('de-DE')} Std.`
 
-function TimeSelect({ value, onChange, min = 0, max = 24 * 60, disabled }) {
+function TimeSelect({ value, onChange, min = 0, max = 24 * 60, disabled, label }) {
   return (
     <Select value={String(value)} onValueChange={(v) => onChange(Number(v))} disabled={disabled}>
-      <SelectTrigger size="sm" className="w-[88px] tabular-nums">
+      <SelectTrigger size="sm" className="w-[96px] rounded-full tabular-nums" aria-label={label}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="max-h-64">
@@ -31,12 +35,38 @@ function TimeSelect({ value, onChange, min = 0, max = 24 * 60, disabled }) {
   )
 }
 
+/** Arbeitszeit eines Tages als Balken auf der Achse 06–22 Uhr, Pause ausgespart. */
+function DayBar({ d }) {
+  return (
+    <div className="relative h-2 rounded-full bg-muted">
+      {[8, 10, 12, 14, 16, 18, 20].map((h) => (
+        <span key={h} className="absolute inset-y-0 w-px bg-background" style={{ left: pct(h * 60) }} />
+      ))}
+      {d.on && (
+        <>
+          <span
+            className="absolute inset-y-0 rounded-full bg-foreground transition-all duration-500 ease-[cubic-bezier(.2,.8,.2,1)]"
+            style={{ left: pct(d.start), width: `calc(${pct(d.end)} - ${pct(d.start)})` }}
+          />
+          {d.pauseStart != null && (
+            <span
+              className="absolute inset-y-0 bg-[repeating-linear-gradient(-45deg,var(--background)_0_2px,transparent_2px_4px)] transition-all duration-500"
+              style={{ left: pct(d.pauseStart), width: `calc(${pct(d.pauseEnd)} - ${pct(d.pauseStart)})` }}
+            />
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function HoursView() {
   const { state, setDayHours, copyDayToWeek } = useStore()
   const [sid, setSid] = useState('sabine')
   const stylist = getStylist(sid)
   const week = state.hours[sid]
   const total = week.reduce((s, d) => s + workingMinutes(d), 0)
+  const workdays = week.filter((d) => d.on).length
 
   const set = (wd, patch) => {
     setDayHours(sid, wd, patch)
@@ -53,146 +83,134 @@ export default function HoursView() {
   }, [state, sid])
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Arbeitszeiten</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Änderungen gelten sofort für die freien Zeiten in der Online-Buchung.</p>
+    <div className="space-y-8">
+      <PageHeader title="Arbeitszeiten" sub="Änderungen gelten sofort für die freien Zeiten in der Online-Buchung." />
+
+      <StylistChips
+        value={sid}
+        onChange={setSid}
+        withAll={false}
+        meta={(s) => hoursLabel(state.hours[s.id].reduce((m, d) => m + workingMinutes(d), 0))}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-foreground pb-5">
+        <div className="flex items-center gap-4">
+          <StylistAvatar stylist={stylist} className="size-12" />
+          <div>
+            <p className="text-lg font-medium">{stylist.name}</p>
+            <p className="text-sm text-muted-foreground">{stylist.role}</p>
+          </div>
+        </div>
+        <div className="flex gap-8 text-right">
+          <div>
+            <p className="text-xs text-muted-foreground">Pro Woche</p>
+            <p className="text-xl font-semibold tabular-nums">{hoursLabel(total)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Arbeitstage</p>
+            <p className="text-xl font-semibold tabular-nums">{workdays}</p>
+          </div>
+        </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <div className="grid content-start gap-1" role="tablist">
-          {STYLISTS.map((s) => {
-            const mins = state.hours[s.id].reduce((m, d) => m + workingMinutes(d), 0)
+      <div>
+        <div className="mb-1 hidden grid-cols-[180px_minmax(0,1fr)_150px] gap-6 md:grid">
+          <span />
+          <div className="relative h-4 text-[11px] text-muted-foreground tabular-nums">
+            {[6, 8, 10, 12, 14, 16, 18, 20, 22].map((h) => (
+              <span key={h} className="absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full" style={{ left: pct(h * 60) }}>
+                {h}
+              </span>
+            ))}
+          </div>
+          <span />
+        </div>
+
+        <ul>
+          {WEEK_ORDER.map((wd) => {
+            const d = week[wd]
+            const hasPause = d.pauseStart != null
             return (
-              <button
-                key={s.id}
-                role="tab"
-                aria-selected={sid === s.id}
-                onClick={() => setSid(s.id)}
-                className={cn(
-                  'flex items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-colors',
-                  sid === s.id ? 'border-border bg-card shadow-xs' : 'border-transparent text-muted-foreground hover:bg-muted',
+              <li key={wd} className="border-b py-4">
+                <div className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-3 md:grid-cols-[180px_minmax(0,1fr)_150px]">
+                  <label className="flex items-center gap-3">
+                    <Switch checked={d.on} onCheckedChange={(on) => set(wd, { on })} aria-label={`${WEEKDAYS_LONG[wd]} arbeitet`} />
+                    <span className={cn('font-medium', !d.on && 'text-muted-foreground')}>{WEEKDAYS_LONG[wd]}</span>
+                  </label>
+                  <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto">
+                    <DayBar d={d} />
+                  </div>
+                  <span className={cn('text-right text-sm tabular-nums', !d.on && 'text-muted-foreground')}>
+                    {d.on ? `${fmtTime(d.start)}–${fmtTime(d.end)} · ${hoursLabel(workingMinutes(d))}` : 'frei'}
+                  </span>
+                </div>
+
+                {d.on && (
+                  <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 md:pl-[204px]">
+                    <span className="flex items-center gap-2 text-sm">
+                      <span className="text-muted-foreground">Von</span>
+                      <TimeSelect label="Beginn" value={d.start} max={d.end - 30} onChange={(v) => set(wd, { start: v })} />
+                      <span className="text-muted-foreground">bis</span>
+                      <TimeSelect label="Ende" value={d.end} min={d.start + 30} onChange={(v) => set(wd, { end: v })} />
+                    </span>
+                    <span className="flex items-center gap-2 text-sm">
+                      <Switch
+                        checked={hasPause}
+                        aria-label="Pause"
+                        onCheckedChange={(on) => {
+                          if (!on) return set(wd, { pauseStart: null, pauseEnd: null })
+                          const mid = Math.round((d.start + d.end) / 2 / 30) * 30
+                          set(wd, { pauseStart: mid, pauseEnd: mid + 30 })
+                        }}
+                      />
+                      <span className="text-muted-foreground">Pause</span>
+                      {hasPause && (
+                        <>
+                          <TimeSelect label="Pause Beginn" value={d.pauseStart} min={d.start + 30} max={d.pauseEnd - 30} onChange={(v) => set(wd, { pauseStart: v })} />
+                          <span className="text-muted-foreground">–</span>
+                          <TimeSelect label="Pause Ende" value={d.pauseEnd} min={d.pauseStart + 30} max={d.end - 30} onChange={(v) => set(wd, { pauseEnd: v })} />
+                        </>
+                      )}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="rounded-full text-muted-foreground md:ml-auto"
+                      onClick={() => {
+                        copyDayToWeek(sid, wd)
+                        toast.success('Auf alle Arbeitstage übertragen')
+                      }}
+                    >
+                      <Copy /> Für alle Arbeitstage
+                    </Button>
+                  </div>
                 )}
-              >
-                <StylistAvatar stylist={s} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-foreground">{s.name}</span>
-                  <span className="block text-xs">{hoursLabel(mins)} / Woche</span>
-                </span>
-              </button>
+              </li>
             )
           })}
-        </div>
-
-        <div className="min-w-0 space-y-4">
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <div className="flex items-center justify-between gap-4 border-b px-5 py-4">
-              <div className="flex items-center gap-3">
-                <StylistAvatar stylist={stylist} className="size-10" />
-                <div>
-                  <p className="font-medium">{stylist.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {stylist.role} · {hoursLabel(total)} pro Woche
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
-                <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-5 py-2.5 font-medium">Tag</th>
-                    <th className="px-3 py-2.5 font-medium">Arbeitet</th>
-                    <th className="px-3 py-2.5 font-medium">Von – bis</th>
-                    <th className="px-3 py-2.5 font-medium">Pause</th>
-                    <th className="px-5 py-2.5" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {WEEK_ORDER.map((wd) => {
-                    const d = week[wd]
-                    const hasPause = d.pauseStart != null
-                    return (
-                      <tr key={wd} className="border-t">
-                        <td className={cn('px-5 py-3 font-medium', !d.on && 'text-muted-foreground')}>{WEEKDAYS_LONG[wd]}</td>
-                        <td className="px-3 py-3">
-                          <Switch checked={d.on} onCheckedChange={(on) => set(wd, { on })} aria-label={`${WEEKDAYS_LONG[wd]} arbeitet`} />
-                        </td>
-                        <td className="px-3 py-3">
-                          {d.on ? (
-                            <div className="flex items-center gap-2">
-                              <TimeSelect value={d.start} max={d.end - 30} onChange={(v) => set(wd, { start: v })} />
-                              <span className="text-muted-foreground">–</span>
-                              <TimeSelect value={d.end} min={d.start + 30} onChange={(v) => set(wd, { end: v })} />
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground">frei</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-3">
-                          {d.on && (
-                            <div className="flex items-center gap-2">
-                              <Switch
-                                checked={hasPause}
-                                aria-label="Pause"
-                                onCheckedChange={(on) => {
-                                  if (!on) return set(wd, { pauseStart: null, pauseEnd: null })
-                                  const mid = Math.round((d.start + d.end) / 2 / 30) * 30
-                                  set(wd, { pauseStart: mid, pauseEnd: mid + 30 })
-                                }}
-                              />
-                              {hasPause && (
-                                <>
-                                  <TimeSelect value={d.pauseStart} min={d.start + 30} max={d.pauseEnd - 30} onChange={(v) => set(wd, { pauseStart: v })} />
-                                  <span className="text-muted-foreground">–</span>
-                                  <TimeSelect value={d.pauseEnd} min={d.pauseStart + 30} max={d.end - 30} onChange={(v) => set(wd, { pauseEnd: v })} />
-                                </>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-5 py-3 text-right">
-                          {d.on && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-muted-foreground"
-                              onClick={() => {
-                                copyDayToWeek(sid, wd)
-                                toast.success('Auf alle Arbeitstage übertragen')
-                              }}
-                            >
-                              Für alle Tage
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {conflicts.length > 0 && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-              <p className="flex items-center gap-2 font-medium">
-                <TriangleAlert className="size-4" />
-                {conflicts.length} {conflicts.length === 1 ? 'Termin liegt' : 'Termine liegen'} außerhalb der Arbeitszeiten
-              </p>
-              <p className="mt-1 text-amber-900/80">In den nächsten 4 Wochen. Bitte im Kalender verschieben oder stornieren.</p>
-              <ul className="mt-3 space-y-1">
-                {conflicts.slice(0, 6).map((a) => (
-                  <li key={a.id} className="tabular-nums">
-                    {fmtShort(a.date)} · {fmtTime(a.start)} · {a.customer.name}
-                  </li>
-                ))}
-                {conflicts.length > 6 && <li>… und {conflicts.length - 6} weitere</li>}
-              </ul>
-            </div>
-          )}
-        </div>
+        </ul>
       </div>
+
+      {conflicts.length > 0 && (
+        <div className="rounded-2xl border p-5 text-sm">
+          <p className="flex items-center gap-2 font-medium">
+            <TriangleAlert className="size-4 text-amber-600" />
+            {conflicts.length} {conflicts.length === 1 ? 'Termin liegt' : 'Termine liegen'} außerhalb der Arbeitszeiten
+          </p>
+          <p className="mt-1 text-muted-foreground">In den nächsten 4 Wochen. Bitte im Kalender verschieben oder stornieren.</p>
+          <ul className="mt-3 divide-y border-t">
+            {conflicts.slice(0, 6).map((a) => (
+              <li key={a.id} className="flex justify-between gap-4 py-2 tabular-nums">
+                <span>{a.customer.name}</span>
+                <span className="text-muted-foreground">
+                  {fmtShort(a.date)} · {fmtTime(a.start)}
+                </span>
+              </li>
+            ))}
+            {conflicts.length > 6 && <li className="py-2 text-muted-foreground">… und {conflicts.length - 6} weitere</li>}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
