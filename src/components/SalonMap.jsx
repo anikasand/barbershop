@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Minus, Plus, LocateFixed } from 'lucide-react'
 import { SALON } from '@/data/mock'
 
-// Salon-Farbwelt für die Vektorkarte (OpenFreeMap „Positron“, frei nutzbar)
+// Neutrale Graustufen für die Vektorkarte (OpenFreeMap „Positron“, frei nutzbar)
 const PALETTE = {
-  background: '#ece6dd',
-  park: '#e1dccf',
-  water: '#cfd3d1',
-  landuse_residential: '#e8e2d8',
-  building: '#ddd5c9',
+  background: '#efefef',
+  park: '#e6e6e6',
+  water: '#d8dadc',
+  landuse_residential: '#ececec',
+  building: '#e0e0e0',
 }
 
 /**
@@ -61,7 +61,7 @@ export default function SalonMap({ className }) {
               'source-layer': 'building',
               minzoom: 14,
               paint: {
-                'fill-extrusion-color': '#e4ddd2',
+                'fill-extrusion-color': '#e4e4e4',
                 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 10],
                 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
                 'fill-extrusion-opacity': 0.9,
@@ -113,7 +113,7 @@ export default function SalonMap({ className }) {
   const recenter = () => mapRef.current?.flyTo({ center: [SALON.lng, SALON.lat], zoom: 16.2, pitch: 55, bearing: -28, duration: 1600 })
 
   return (
-    <div className={`relative overflow-hidden bg-[#ece6dd] ${className ?? ''}`}>
+    <div className={`relative overflow-hidden bg-[#efefef] ${className ?? ''}`}>
       <div ref={el} className="!absolute inset-0 size-full" />
       {failed && (
         <iframe
