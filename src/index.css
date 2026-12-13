@@ -84,3 +84,31 @@
     transform: translateX(-50%);
   }
 }
+
+/* ---------- Display-Schrift (Bodoni Moda) für Überschriften ----------
+   Unlayered, damit sie Tailwind-Utilities wie font-semibold/tracking-* übersteuert. */
+:root {
+  --font-display: 'Bodoni Moda', 'Times New Roman', serif;
+  --display-weight: 500;
+  --display-tracking: -0.025em;
+}
+[data-display] :is(h1, h2),
+.font-display {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+}
+
+/* ---------- Karten-Marker ---------- */
+.salon-pin { position: relative; width: 44px; height: 44px; display: grid; place-items: center; }
+.salon-pin__dot {
+  position: relative; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px;
+  background: #141210; color: #fff; font: 500 18px/1 var(--font-display); box-shadow: 0 6px 20px rgba(0,0,0,.25); border: 2px solid #fff;
+}
+.salon-pin__pulse { position: absolute; inset: 0; border-radius: 999px; background: rgba(20,18,16,.25); animation: salon-pulse 2.2s ease-out infinite; }
+.salon-pin__label {
+  position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap;
+  background: #fff; color: #141210; font: 500 12px/1 'Geist', sans-serif; padding: 7px 10px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+}
+@keyframes salon-pulse { from { transform: scale(.9); opacity: .9 } to { transform: scale(2.4); opacity: 0 } }
+.maplibregl-ctrl-attrib { font-size: 10px; background: rgba(255,255,255,.7) !important; }

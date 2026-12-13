@@ -116,7 +116,7 @@ export default function TeamSlider() {
           <p data-anim="text" className="text-sm text-muted-foreground">
             {s.role}
           </p>
-          <h3 data-anim="text" className="mt-1 text-4xl font-semibold tracking-tight md:text-5xl">
+          <h3 data-anim="text" className="font-display mt-1 text-5xl md:text-6xl">
             {s.name}
           </h3>
           <dl data-anim="text" className="mt-6 grid grid-cols-3 gap-4 border-y py-4 text-sm">

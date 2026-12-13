@@ -1,7 +1,7 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Lenis from 'lenis'
-import { ArrowRight, Clock, MapPin, Phone, Mail, AtSign } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Navigation, Phone } from 'lucide-react'
 import { gsap, ScrollTrigger, prefersReducedMotion } from '@/lib/gsap'
 import { SALON, STYLISTS, SERVICES } from '@/data/mock'
 import { useStore } from '@/lib/store'
@@ -14,9 +14,10 @@ import SiteHeader from '@/components/SiteHeader'
 import TeamSlider from '@/components/TeamSlider'
 import CustomerGallery from '@/components/CustomerGallery'
 import Logo from '@/components/Logo'
+import SalonMap from '@/components/SalonMap'
+import HeroCut from '@/components/HeroCut'
 import { cn } from '@/lib/utils'
 
-const HeroScissors = lazy(() => import('@/components/HeroScissors'))
 
 const YEARS = new Date().getFullYear() - SALON.founded
 const CATEGORIES = ['Alle', ...new Set(SERVICES.map((s) => s.category))]
@@ -56,12 +57,6 @@ export default function Landing() {
 
     const ctx = gsap.context(() => {
       if (reduced) return
-      gsap
-        .timeline({ defaults: { ease: 'expo.out' } })
-        .from('[data-hero=line]', { yPercent: 105, duration: 1.2, stagger: 0.08 }, 0.1)
-        .from('[data-hero=fade]', { y: 16, opacity: 0, duration: 0.9, stagger: 0.06 }, 0.4)
-        .from('[data-hero=stage]', { clipPath: 'inset(8% 8% 8% 8% round 16px)', opacity: 0, duration: 1.4 }, 0.1)
-
       gsap.utils.toArray('[data-reveal]').forEach((el) =>
         gsap.from(el, { y: 28, opacity: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } }),
       )
@@ -105,75 +100,11 @@ export default function Landing() {
   }
 
   return (
-    <div ref={root} className="min-h-screen">
+    <div ref={root} data-display className="min-h-screen">
       <SiteHeader onAnchor={onAnchor} />
 
       {/* HERO */}
-      <section className="container-page grid items-center gap-10 py-10 md:py-14 lg:min-h-[calc(100svh-3.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16">
-        <div className="max-w-xl">
-          <p data-hero="fade" className="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
-            <span className={cn('size-2 rounded-full', status.open ? 'bg-emerald-500' : 'bg-neutral-300')} />
-            {status.label} · {SALON.district}, {SALON.city}
-          </p>
-          <h1 className="text-[2.6rem] leading-[1.04] font-semibold tracking-[-0.035em] text-balance sm:text-[3.5rem] xl:text-[3.75rem]">
-            <span className="block overflow-hidden pb-1">
-              <span data-hero="line" className="block">
-                Gute Haarschnitte
-              </span>
-            </span>
-            <span className="block overflow-hidden pb-1">
-              <span data-hero="line" className="block">
-                brauchen Zeit.
-              </span>
-            </span>
-            <span className="block overflow-hidden pb-1">
-              <span data-hero="line" className="block text-muted-foreground">
-                Wir nehmen sie uns.
-              </span>
-            </span>
-          </h1>
-          <p data-hero="fade" className="mt-6 text-lg leading-relaxed text-pretty text-muted-foreground">
-            Berger Friseure ist ein Familiensalon mit fünf Friseur:innen. Sabine hat ihn {SALON.founded} eröffnet, heute
-            arbeiten ihre Kinder Lena und Tim mit.
-          </p>
-          <div data-hero="fade" className="mt-8 flex flex-wrap gap-3">
-            <Button size="lg" asChild>
-              <Link to="/buchen">
-                Termin buchen <ArrowRight />
-              </Link>
-            </Button>
-            <Button size="lg" variant="outline" asChild>
-              <a href="#leistungen" onClick={onAnchor('#leistungen')}>
-                Leistungen & Preise
-              </a>
-            </Button>
-          </div>
-          <dl data-hero="fade" className="mt-12 grid grid-cols-3 gap-4 border-t pt-6 text-sm">
-            <div>
-              <dt className="text-muted-foreground">Seit</dt>
-              <dd className="mt-1 font-medium">{SALON.founded}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Team</dt>
-              <dd className="mt-1 font-medium">{STYLISTS.length} Friseur:innen</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Adresse</dt>
-              <dd className="mt-1 font-medium">{SALON.street}</dd>
-            </div>
-          </dl>
-        </div>
-
-        <div data-hero="stage" className="relative aspect-[4/5] overflow-hidden rounded-2xl border bg-[#efece7] sm:aspect-[5/5] lg:aspect-auto lg:h-[min(680px,calc(100svh-8rem))]">
-          <Suspense fallback={null}>
-            <HeroScissors />
-          </Suspense>
-          <div className="pointer-events-none absolute right-4 bottom-4 left-4 flex items-end justify-between gap-4 text-xs text-neutral-600">
-            <span>Schnitt · Farbe · Barber</span>
-            <span>Lindenstraße 24, Köln</span>
-          </div>
-        </div>
-      </section>
+      <HeroCut />
 
       {/* SALON */}
       <section id="salon" className="border-t bg-muted/40 py-20 md:py-28">
@@ -284,67 +215,98 @@ export default function Landing() {
       </section>
 
       {/* KONTAKT */}
-      <section id="kontakt" className="border-t py-20 md:py-28">
-        <div className="container-page grid gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-          <div data-reveal className="overflow-hidden rounded-xl border">
-            <iframe
-              title="Karte"
-              className="h-[380px] w-full grayscale-[0.4] lg:h-full"
-              loading="lazy"
-              src={`https://www.openstreetmap.org/export/embed.html?bbox=${SALON.lng - 0.008}%2C${SALON.lat - 0.004}%2C${SALON.lng + 0.008}%2C${SALON.lat + 0.004}&layer=mapnik&marker=${SALON.lat}%2C${SALON.lng}`}
-            />
-          </div>
-          <div>
-            <h2 data-reveal className="text-3xl font-semibold tracking-tight md:text-4xl">
-              Besuch uns
+      <section id="kontakt" className="bg-[#efe9e1] py-20 text-neutral-950 md:py-28">
+        <div className="container-page">
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <h2 data-reveal className="text-[clamp(3rem,8vw,7.5rem)] leading-[0.9]">
+              Komm vorbei.
             </h2>
-            <ul data-reveal className="mt-6 space-y-3 text-sm">
-              <li className="flex gap-3">
-                <MapPin className="mt-0.5 size-4 text-muted-foreground" />
-                <span>
-                  {SALON.street}, {SALON.zip} {SALON.city}
+            <p data-reveal className="flex items-center gap-2 rounded-full border border-neutral-900/15 bg-white/60 px-4 py-2 text-sm">
+              <span className="relative flex size-2">
+                {status.open && <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500/60" />}
+                <span className={cn('relative size-2 rounded-full', status.open ? 'bg-emerald-500' : 'bg-neutral-400')} />
+              </span>
+              {status.label}
+            </p>
+          </div>
+
+          <div className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-12 lg:gap-12">
+            <div className="flex flex-col lg:col-span-5">
+              <div data-reveal>
+                <p className="text-sm text-neutral-600">Adresse</p>
+                <address className="mt-2 text-3xl leading-tight font-medium tracking-tight not-italic md:text-4xl">
+                  {SALON.street}
                   <br />
-                  <span className="text-muted-foreground">{SALON.transit}</span>
-                </span>
-              </li>
-              <li className="flex gap-3">
-                <Phone className="mt-0.5 size-4 text-muted-foreground" />
-                <a href={`tel:${SALON.phone.replace(/\s/g, '')}`} className="hover:underline">
-                  {SALON.phone}
-                </a>
-              </li>
-              <li className="flex gap-3">
-                <Mail className="mt-0.5 size-4 text-muted-foreground" />
-                {SALON.email}
-              </li>
-              <li className="flex gap-3">
-                <AtSign className="mt-0.5 size-4 text-muted-foreground" />
-                {SALON.instagram}
-              </li>
-            </ul>
-            <Separator className="my-8" />
-            <h3 data-reveal className="mb-3 flex items-center gap-2 text-sm font-medium">
-              <Clock className="size-4 text-muted-foreground" /> Öffnungszeiten
-            </h3>
-            <dl data-reveal className="text-sm">
-              {WEEK_ORDER.map((wd) => (
-                <div key={wd} className={cn('flex justify-between py-1.5', new Date().getDay() === wd && 'font-medium')}>
-                  <dt>{WEEKDAYS_LONG[wd]}</dt>
-                  <dd className={cn('tabular-nums', !opening[wd] && 'text-muted-foreground')}>
-                    {opening[wd] ? `${fmtTime(opening[wd].start)} – ${fmtTime(opening[wd].end)}` : 'geschlossen'}
-                  </dd>
+                  {SALON.zip} {SALON.city}
+                </address>
+                <p className="mt-3 text-neutral-600">
+                  {SALON.district} · {SALON.transit}
+                </p>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <Button asChild size="lg" className="rounded-full">
+                    <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${SALON.street}, ${SALON.zip} ${SALON.city}`)}`} target="_blank" rel="noreferrer">
+                      <Navigation /> Route planen
+                    </a>
+                  </Button>
+                  <Button asChild size="lg" variant="outline" className="rounded-full border-neutral-900/20 bg-transparent">
+                    <a href={`tel:${SALON.phone.replace(/\s/g, '')}`}>
+                      <Phone /> Anrufen
+                    </a>
+                  </Button>
                 </div>
-              ))}
-            </dl>
-            <p className="mt-3 text-xs text-muted-foreground">Montags nur Barber-Termine bei Tim.</p>
-            <div data-reveal className="mt-8 flex flex-wrap gap-2">
-              <Button asChild>
-                <Link to="/buchen">Termin buchen</Link>
-              </Button>
-              <Button variant="outline" asChild>
-                <Link to="/termin">Termin verschieben oder absagen</Link>
-              </Button>
+              </div>
+
+              <ul data-reveal className="mt-10 border-t border-neutral-900/15 lg:mt-auto">
+                {[
+                  ['Telefon', SALON.phone, `tel:${SALON.phone.replace(/\s/g, '')}`],
+                  ['E-Mail', SALON.email, `mailto:${SALON.email}`],
+                  ['Instagram', SALON.instagram, `https://instagram.com/${SALON.instagram.replace('@', '')}`],
+                ].map(([label, value, href]) => (
+                  <li key={label} className="border-b border-neutral-900/15">
+                    <a href={href} className="group flex items-center justify-between gap-4 py-4">
+                      <span className="text-sm text-neutral-600">{label}</span>
+                      <span className="flex items-center gap-2 text-right">
+                        {value}
+                        <ArrowUpRight className="size-4 text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-neutral-950" />
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </div>
+
+            <div data-reveal className="lg:col-span-7">
+              <SalonMap className="h-[420px] rounded-3xl md:h-[540px]" />
+            </div>
+          </div>
+
+          {/* Öffnungszeiten als Wochenleiste */}
+          <div data-reveal className="mt-12 lg:mt-16">
+            <div className="mb-4 flex items-baseline justify-between gap-4">
+              <h3 className="font-display text-2xl md:text-3xl">Öffnungszeiten</h3>
+              <p className="text-sm text-neutral-600">Montags nur Barber-Termine bei Tim</p>
+            </div>
+            <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              {WEEK_ORDER.map((wd) => {
+                const today = new Date().getDay() === wd
+                const o = opening[wd]
+                return (
+                  <li
+                    key={wd}
+                    className={cn(
+                      'flex flex-col justify-between gap-6 rounded-2xl p-4',
+                      today ? 'bg-neutral-950 text-white' : o ? 'bg-white/70' : 'border border-dashed border-neutral-900/20 text-neutral-500',
+                    )}
+                  >
+                    <span className="flex items-center justify-between text-sm">
+                      {WEEKDAYS_LONG[wd]}
+                      {today && <span className="text-xs text-white/60">Heute</span>}
+                    </span>
+                    <span className="text-lg font-medium tracking-tight tabular-nums">{o ? `${fmtTime(o.start)}–${fmtTime(o.end)}` : 'zu'}</span>
+                  </li>
+                )
+              })}
+            </ol>
           </div>
         </div>
       </section>
